@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>友希那逃走了！</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+      position: fixed;
+      width: 100%;
+      height: 100%;
+    }
+
+    #app-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background-image: url('Yukina-run/background.png');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    #start-screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background-color: rgba(0, 0, 0, 0.6);
+      z-index: 100;
+      transition: opacity 0.5s ease-out;
+    }
+
+    #start-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #start-screen img {
+      max-width: 90vw;
+      max-height: 30vh;
+      margin-bottom: 40px;
+    }
+
+    #start-btn {
+      padding: 15px 50px;
+      font-size: 24px;
+      cursor: pointer;
+      background-color: #e74c3c;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      transition: transform 0.2s, background-color 0.2s;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    }
+
+    #start-btn:hover {
+      background-color: #c0392b;
+      transform: scale(1.05);
+    }
+
+    #game-wrapper {
+      position: relative;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      padding: 10px;
+      box-sizing: border-box;
+      z-index: 1;
+    }
+
+    /* 【核心修复】将 info-bar 和 game-viewport 视为一个整体来缩放 */
+    .game-module {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      /* 固定设计尺寸，用于计算缩放 */
+      width: 488px;
+      max-width: 95vw;
+    }
+
+    #info-bar {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      padding: 10px 15px;
+      background-color: rgba(51, 51, 51, 0.9);
+      color: white;
+      border-radius: 4px 4px 0 0;
+      box-sizing: border-box;
+      backdrop-filter: blur(5px);
+    }
+
+    #info-bar span {
+      font-size: clamp(14px, 4vw, 18px);
+      font-weight: bold;
+    }
+
+    .control-btn {
+      padding: 8px 12px;
+      font-size: clamp(12px, 3vw, 16px);
+      cursor: pointer;
+      background-color: transparent;
+      color: white;
+      border: 1px solid white;
+      border-radius: 4px;
+      transition: background-color 0.2s;
+      white-space: nowrap;
+    }
+
+    .control-btn:hover {
+      background-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .game-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 488 / 610; /* 使用宽高比代替固定高度，更灵活 */
+      overflow: hidden;
+    }
+
+    #game-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(5, 1fr);
+      gap: 2px;
+      background-color: rgba(255, 255, 255, 0.4);
+      border: 2px solid #333;
+      border-top: none;
+      box-sizing: border-box;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    }
+
+    .cell {
+      width: 100%;
+      height: 100%;
+      background-color: rgba(238, 238, 238, 0.7);
+      border: 1px solid #ddd;
+    }
+
+    .block {
+      position: absolute;
+      box-sizing: border-box;
+      border-radius: 4px;
+      transition: opacity 0.2s, box-shadow 0.2s;
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      border: 8px solid silver;
+      box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.2);
+      z-index: 2;
+    }
+
+    .block:active {
+      cursor: grabbing;
+      opacity: 0.9;
+      box-shadow: 0 0 15px rgba(0, 0, 0, 0.4);
+    }
+
+    #victory-overlay {
+      display: none;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.85);
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 10;
+      color: white;
+      border-radius: 4px;
+      padding: 20px;
+      box-sizing: border-box;
+      overflow-y: auto;
+    }
+
+    #victory-overlay h1 {
+      font-size: clamp(32px, 10vw, 64px);
+      margin-bottom: 10px;
+      text-shadow: 2px 2px 4px #000;
+    }
+
+    #victory-overlay .subtitle {
+      font-size: clamp(16px, 5vw, 28px);
+      margin-bottom: 20px;
+      color: #f1c40f;
+    }
+
+    #leaderboard {
+      background-color: rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 15px;
+      margin-bottom: 20px;
+      min-width: 250px;
+      max-width: 90%;
+      text-align: center;
+    }
+
+    #leaderboard h3 {
+      font-size: clamp(16px, 4vw, 20px);
+      margin-bottom: 10px;
+      color: #3498db;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+      padding-bottom: 8px;
+    }
+
+    .leaderboard-entry {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      font-size: clamp(12px, 3.5vw, 18px);
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.1);
+    }
+
+    .leaderboard-entry:last-child {
+      border-bottom: none;
+    }
+
+    .leaderboard-entry .rank {
+      font-weight: bold;
+      color: #f1c40f;
+      width: 25px;
+    }
+
+    .leaderboard-entry .time {
+      flex-grow: 1;
+      text-align: right;
+      margin-right: 15px;
+    }
+
+    .leaderboard-entry .steps {
+      color: #bbb;
+      width: 50px;
+      text-align: right;
+    }
+
+    #victory-overlay p {
+      font-size: clamp(14px, 4vw, 24px);
+      margin: 8px 0;
+    }
+
+    #restart-btn-main {
+      margin-top: 15px;
+      padding: 12px 30px;
+      font-size: clamp(14px, 4vw, 20px);
+      cursor: pointer;
+      background-color: #3498db;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      transition: background-color 0.3s;
+    }
+
+    #restart-btn-main:hover {
+      background-color: #2980b9;
+    }
+
+    .confetti {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      opacity: 0.9;
+      pointer-events: none;
+      z-index: 200;
+      animation: confetti-move 3s ease-out forwards;
+    }
+
+    @keyframes confetti-move {
+      0% {
+        transform: translate(0, 0) rotate(0deg) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(var(--tx), var(--ty)) rotate(1080deg) scale(0.2);
+        opacity: 0;
+      }
+    }
+
+    @media (max-width: 480px) {
+      #game-container {
+        gap: 1px;
+        border-width: 1px;
+      }
+      .cell {
+        border-width: 1px;
+      }
+      .block {
+        border-width: 4px;
+      }
+      #info-bar {
+        padding: 8px 10px;
+      }
+      #leaderboard {
+        padding: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app-container">
+    <div id="start-screen">
+      <img src="Yukina-run/title.png" alt="华容道">
+      <button id="start-btn">开始游戏</button>
+    </div>
+
+    <div id="game-wrapper">
+      <!-- 【核心修复】游戏模块容器 -->
+      <div class="game-module">
+        <div id="info-bar">
+          <button id="reset-btn" class="control-btn">重来</button>
+          <span id="step-counter">步数: 0</span>
+          <span id="timer">时间: 00:00</span>
+          <button id="volume-btn" class="control-btn">🔊</button>
+        </div>
+        <div class="game-viewport">
+          <div id="game-container">
+            <div id="victory-overlay">
+              <h1 id="celebration-text">胜利!</h1>
+              <p class="subtitle" id="celebration-subtitle"></p>
+              <p id="final-steps">总步数: 0</p>
+              <p id="final-time">用时: 00:00</p>
+              <div id="leaderboard">
+                <h3>🏆 本次最佳 🏆</h3>
+                <div id="leaderboard-list">
+                  <p style="color: #888;">暂无记录</p>
+                </div>
+              </div>
+              <button id="restart-btn-main">重新开始</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ROWS = 5;
+    const COLS = 4;
+    const CELL_SIZE = 120;
+
+    let blocks = [];
+    let steps = 0;
+    let timerInterval = null;
+    let secondsElapsed = 0;
+    let gameWon = false;
+    let isMuted = false;
+    let leaderboard = [];
+
+    const appContainer = document.getElementById('app-container');
+    const startScreen = document.getElementById('start-screen');
+    const gameWrapper = document.getElementById('game-wrapper');
+    const container = document.getElementById('game-container');
+    const gameModule = document.querySelector('.game-module'); // 【核心修复】获取游戏模块元素
+
+    const slideSound = new Audio('Yukina-run/cslide.wav');
+    const bgMusic = new Audio('Yukina-run/bgm.aac');
+    bgMusic.loop = true;
+    const victorySound = new Audio('Yukina-run/victory.mp3');
+
+    const initialBlocksConfig = [
+      ['yukina', [2, 2], 0, 1, 'Yukina-run/yukina.jpg'],
+      ['chuchu', [1, 2], 2, 1, 'Yukina-run/chuchu.jpg'],
+      ['lisa',   [2, 1], 0, 0, 'Yukina-run/lisa.jpg'],
+      ['sayo',   [2, 1], 2, 0, 'Yukina-run/sayo.jpg'],
+      ['rinko',  [2, 1], 0, 3, 'Yukina-run/rinko.jpg'],
+      ['ako',    [2, 1], 2, 3, 'Yukina-run/ako.jpg'],
+      ['hina',   [1, 1], 4, 0, 'Yukina-run/hina.jpg'],
+      ['kasumi', [1, 1], 3, 1, 'Yukina-run/kasumi.jpg'],
+      ['nanami', [1, 1], 3, 2, 'Yukina-run/nanami.jpg'],
+      ['rana',   [1, 1], 4, 3, 'Yukina-run/rana.jpg']
+    ];
+
+    function initializeBlocks() {
+      blocks = JSON.parse(JSON.stringify(initialBlocksConfig));
+    }
+
+    function createGrid() {
+      container.innerHTML = '';
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = document.createElement('div');
+          cell.classList.add('cell');
+          cell.dataset.row = r;
+          cell.dataset.col = c;
+          container.appendChild(cell);
+        }
+      }
+      const overlay = document.createElement('div');
+      overlay.id = 'victory-overlay';
+      overlay.innerHTML = `
+        <h1 id="celebration-text">胜利!</h1>
+        <p class="subtitle" id="celebration-subtitle"></p>
+        <p id="final-steps">总步数: 0</p>
+        <p id="final-time">用时: 00:00</p>
+        <div id="leaderboard">
+          <h3>🏆 本次最佳 🏆</h3>
+          <div id="leaderboard-list"><p style="color: #888;">暂无记录</p></div>
+        </div>
+        <button id="restart-btn-main">重新开始</button>
+      `;
+      container.appendChild(overlay);
+    }
+
+    function renderBlocks() {
+      document.querySelectorAll('.block').forEach(el => el.remove());
+      blocks.forEach(block => {
+        const [id, size, row, col, imageName] = block;
+        const [h, w] = size;
+        const x = col * CELL_SIZE;
+        const y = row * CELL_SIZE;
+        const width = w * CELL_SIZE;
+        const height = h * CELL_SIZE;
+
+        const blockEl = document.createElement('div');
+        blockEl.classList.add('block');
+        blockEl.id = id;
+        blockEl.style.left = x + 'px';
+        blockEl.style.top = y + 'px';
+        blockEl.style.width = width + 'px';
+        blockEl.style.height = height + 'px';
+        blockEl.style.backgroundImage = `url('pictures/${imageName}')`;
+        blockEl.style.backgroundSize = 'contain';
+        blockEl.style.backgroundRepeat = 'no-repeat';
+        blockEl.style.backgroundPosition = 'center';
+        container.appendChild(blockEl);
+      });
+    }
+
+    function canMove(block, dRow, dCol) {
+      const newRow = block[2] + dRow;
+      const newCol = block[3] + dCol;
+      const [h, w] = block[1];
+      if (newRow < 0 || newRow + h > ROWS) return false;
+      if (newCol < 0 || newCol + w > COLS) return false;
+      for (const other of blocks) {
+        if (other === block) continue;
+        const [oh, ow] = other[1];
+        if (newRow < other[2] + oh && newRow + h > other[2] && newCol < other[3] + ow && newCol + w > other[3]) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function moveBlock(block, dRow, dCol) {
+      if (canMove(block, dRow, dCol)) {
+        block[2] += dRow;
+        block[3] += dCol;
+        renderBlocks();
+        incrementSteps();
+        checkWinCondition();
+
+        if (!isMuted) {
+          slideSound.currentTime = 0;
+          slideSound.play().catch(e => console.log("音效播放失败：", e));
+        }
+      }
+    }
+
+    let isDragging = false;
+    let currentBlock = null;
+
+    container.addEventListener('mousedown', (e) => {
+      if (gameWon) return;
+      const rect = container.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+      const col = Math.floor(clickX / CELL_SIZE);
+      const row = Math.floor(clickY / CELL_SIZE);
+
+      const clickedBlock = blocks.find(block => {
+        const [id, size, bRow, bCol] = block;
+        const [h, w] = size;
+        return row >= bRow && row < bRow + h && col >= bCol && col < bCol + w;
+      });
+
+      if (clickedBlock) {
+        currentBlock = clickedBlock;
+        isDragging = true;
+        e.preventDefault();
+      }
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!isDragging || !currentBlock || gameWon) return;
+      const rect = container.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+      const col = Math.floor(clickX / CELL_SIZE);
+      const row = Math.floor(clickY / CELL_SIZE);
+      let dRow = 0, dCol = 0;
+      if (row !== currentBlock[2]) dRow = row - currentBlock[2];
+      else if (col !== currentBlock[3]) dCol = col - currentBlock[3];
+      if (Math.abs(dRow) + Math.abs(dCol) === 1) {
+        moveBlock(currentBlock, dRow, dCol);
+      }
+    });
+
+    document.addEventListener('mouseup', () => {
+      isDragging = false;
+      currentBlock = null;
+    });
+
+    function incrementSteps() {
+      steps++;
+      document.getElementById('step-counter').textContent = `步数: ${steps}`;
+    }
+
+    function startTimer() {
+      secondsElapsed = 0;
+      updateTimerDisplay();
+      timerInterval = setInterval(() => {
+        secondsElapsed++;
+        updateTimerDisplay();
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+    }
+
+    function updateTimerDisplay() {
+      const mins = Math.floor(secondsElapsed / 60).toString().padStart(2, '0');
+      const secs = (secondsElapsed % 60).toString().padStart(2, '0');
+      document.getElementById('timer').textContent = `时间: ${mins}:${secs}`;
+    }
+
+    function checkWinCondition() {
+      const cao = blocks.find(b => b[0] === 'yukina');
+      if (cao[2] === 3 && cao[3] === 1) {
+        winGame();
+      }
+    }
+
+    function formatTime(totalSeconds) {
+      const mins = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+      const secs = (totalSeconds % 60).toString().padStart(2, '0');
+      return `${mins}:${secs}`;
+    }
+
+    function updateLeaderboardDisplay() {
+      const listEl = document.getElementById('leaderboard-list');
+      if (leaderboard.length === 0) {
+        listEl.innerHTML = '<p style="color: #888;">暂无记录</p>';
+        return;
+      }
+
+      const sortedBoard = [...leaderboard].sort((a, b) => a.timeInSeconds - b.timeInSeconds);
+
+      let html = '';
+      sortedBoard.slice(0, 3).forEach((entry, index) => {
+        html += `
+          <div class="leaderboard-entry">
+            <span class="rank">${index + 1}</span>
+            <span class="time">${entry.formattedTime}</span>
+            <span class="steps">${entry.steps}步</span>
+          </div>
+        `;
+      });
+      listEl.innerHTML = html;
+    }
+
+    function winGame() {
+      gameWon = true;
+      stopTimer();
+
+      if (!isMuted) {
+        victorySound.currentTime = 0;
+        victorySound.play().catch(e => console.log("胜利音效播放失败：", e));
+      }
+      createConfetti();
+
+      const finalTimeText = formatTime(secondsElapsed);
+      const celebrationText = document.getElementById('celebration-text');
+      const celebrationSubtitle = document.getElementById('celebration-subtitle');
+      const finalStepsEl = document.getElementById('final-steps');
+      const finalTimeEl = document.getElementById('final-time');
+
+      finalStepsEl.textContent = `总步数: ${steps}`;
+      finalTimeEl.textContent = `用时: ${finalTimeText}`;
+
+      if (secondsElapsed < 60) {
+        celebrationText.textContent = '顶点';
+        celebrationSubtitle.textContent = '登上顶点之人';
+      } else if (secondsElapsed < 120) {
+        celebrationText.textContent = '好强的压？！';
+        celebrationSubtitle.textContent = '感觉你可以ap火鸟';
+      } else if (secondsElapsed < 240) {
+        celebrationText.textContent = '我有觉悟';
+        celebrationSubtitle.textContent = '继续精进，未来可期';
+      } else {
+        celebrationText.textContent = '你是最需要练习的人';
+        celebrationSubtitle.textContent = '别这样，友希那同学...';
+      }
+
+      const newEntry = {
+        timeInSeconds: secondsElapsed,
+        formattedTime: finalTimeText,
+        steps: steps
+      };
+
+      const shouldAdd = leaderboard.length < 3 || secondsElapsed < leaderboard[leaderboard.length - 1].timeInSeconds;
+
+      if (shouldAdd) {
+        leaderboard.push(newEntry);
+        leaderboard.sort((a, b) => a.timeInSeconds - b.timeInSeconds);
+        if (leaderboard.length > 3) {
+          leaderboard = leaderboard.slice(0, 3);
+        }
+      }
+
+      updateLeaderboardDisplay();
+
+      const overlay = document.getElementById('victory-overlay');
+      overlay.style.display = 'flex';
+    }
+
+    function createConfetti() {
+      const colors = ['#e74c3c', '#f1c40f', '#3498db', '#2ecc71', '#9b59b6', '#e67e22'];
+      const particleCount = 80;
+
+      for (let i = 0; i < particleCount; i++) {
+        const confetti = document.createElement('div');
+        confetti.className = 'confetti';
+        confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+
+        const fromLeft = Math.random() < 0.5;
+        const startX = fromLeft ? -20 : window.innerWidth + 20;
+        const startY = window.innerHeight + 20;
+
+        confetti.style.left = startX + 'px';
+        confetti.style.top = startY + 'px';
+
+        const targetX = window.innerWidth / 2 + (Math.random() - 0.5) * 300;
+        const targetY = window.innerHeight / 2 + (Math.random() - 0.5) * 200;
+
+        const tx = targetX - startX;
+        const ty = targetY - startY;
+        confetti.style.setProperty('--tx', tx + 'px');
+        confetti.style.setProperty('--ty', ty + 'px');
+
+        appContainer.appendChild(confetti);
+
+        confetti.addEventListener('animationend', () => {
+          confetti.remove();
+        });
+      }
+    }
+
+    function fullReset() {
+      stopTimer();
+      gameWon = false;
+      steps = 0;
+      isMuted = false;
+      document.getElementById('volume-btn').textContent = '🔊';
+      document.getElementById('step-counter').textContent = '步数: 0';
+      document.getElementById('timer').textContent = '时间: 00:00';
+      document.getElementById('victory-overlay').style.display = 'none';
+
+      initializeBlocks();
+      renderBlocks();
+      startTimer();
+    }
+
+    function initGame() {
+      createGrid();
+      initializeBlocks();
+      renderBlocks();
+    }
+
+    // 【核心修复】改进的视口缩放逻辑
+    function adjustViewportScale() {
+      // 重置缩放和定位，以便获取准确的尺寸
+      gameModule.style.transform = 'translate(-50%, -50%) scale(1)';
+      gameModule.style.position = 'absolute';
+      gameModule.style.top = '50%';
+      gameModule.style.left = '50%';
+
+      // 获取游戏模块的渲染尺寸
+      const moduleWidth = gameModule.offsetWidth;
+      const moduleHeight = gameModule.offsetHeight;
+
+      // 获取屏幕尺寸
+      const screenWidth = window.innerWidth;
+      const screenHeight = window.innerHeight;
+
+      // 计算缩放比例，留出 5% 的安全边距
+      const scaleX = (screenWidth * 0.95) / moduleWidth;
+      const scaleY = (screenHeight * 0.95) / moduleHeight;
+      const scale = Math.min(scaleX, scaleY, 1); // 取最小值，且不超过1
+
+      gameModule.style.transform = `translate(-50%, -50%) scale(${scale})`;
+    }
+
+    document.getElementById('start-btn').addEventListener('click', () => {
+      startScreen.classList.add('hidden');
+      setTimeout(() => {
+        startScreen.style.display = 'none';
+        gameWrapper.style.display = 'flex';
+        initGame();
+        startTimer();
+
+        // 首次加载和窗口变化时调整缩放
+        adjustViewportScale();
+        window.addEventListener('resize', adjustViewportScale);
+
+        if (!isMuted) {
+          bgMusic.play().catch(e => console.log("背景音乐播放失败：", e));
+        }
+        document.getElementById('restart-btn-main').addEventListener('click', fullReset);
+      }, 500);
+    });
+
+    document.getElementById('volume-btn').addEventListener('click', () => {
+      isMuted = !isMuted;
+
+      if (isMuted) {
+        bgMusic.pause();
+        slideSound.muted = true;
+        victorySound.muted = true;
+        document.getElementById('volume-btn').textContent = '🔇';
+      } else {
+        bgMusic.play().catch(e => console.log("恢复背景音乐失败：", e));
+        slideSound.muted = false;
+        victorySound.muted = false;
+        document.getElementById('volume-btn').textContent = '🔊';
+      }
+    });
+
+    document.getElementById('reset-btn').addEventListener('click', fullReset);
+  </script>
+</body>
+</html>
